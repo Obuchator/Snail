@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>McDonald's — Смена. Пик. Готовность.</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+            background: #f8f6f0;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .app {
+            max-width: 1000px;
+            width: 100%;
+            background: white;
+            border-radius: 40px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+            padding: 25px 30px 35px;
+            border-top: 8px solid #ffbc0d;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .brand { font-size: 32px; font-weight: 900; color: #da291c; letter-spacing: -2px; }
+        .brand span { background: #ffbc0d; padding: 0 10px; border-radius: 30px; color: #000; }
+        .header-right { display: flex; align-items: center; gap: 15px; }
+        .timer-badge { background: #1e1e1e; color: #ffbc0d; padding: 6px 18px; border-radius: 40px; font-weight: 700; font-size: 18px; }
+        .progress-info { font-size: 16px; font-weight: 600; color: #333; }
+
+        .map-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 25px;
+            margin: 25px 0;
+        }
+        .location-card {
+            background: #f8f6f0;
+            border-radius: 30px;
+            padding: 25px 15px 20px;
+            text-align: center;
+            cursor: pointer;
+            border: 3px solid transparent;
+            transition: 0.2s;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+        }
+        .location-card:hover { transform: translateY(-5px); border-color: #ffbc0d; }
+        .location-card.ready { border-color: #2e7d32; background: #e8f5e9; }
+        .location-card .icon { font-size: 56px; display: block; }
+        .location-card .name { font-weight: 700; font-size: 20px; margin: 8px 0; }
+        .location-card .status { font-size: 14px; color: #555; }
+        .location-card .status.done { color: #2e7d32; font-weight: 600; }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal {
+            background: white;
+            max-width: 700px;
+            width: 100%;
+            border-radius: 40px;
+            padding: 30px;
+            max-height: 90vh;
+            overflow-y: auto;
+            animation: slideUp 0.3s ease;
+        }
+        @keyframes slideUp { from { transform: translateY(30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .modal-header h2 { font-size: 26px; }
+        .modal-close { background: none; border: none; font-size: 30px; cursor: pointer; color: #999; }
+        .modal-close:hover { color: #da291c; }
+
+        .object-item {
+            background: #f8f6f0;
+            border-radius: 20px;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            border-left: 6px solid #ffbc0d;
+            margin-bottom: 12px;
+        }
+        .object-item.done { border-left-color: #2e7d32; background: #e8f5e9; }
+        .object-item .info { display: flex; align-items: center; gap: 12px; flex: 1; }
+        .object-item .info .emoji { font-size: 28px; }
+        .object-item .info .desc { font-weight: 500; }
+        .object-item .info .sub { font-size: 14px; color: #555; }
+        .object-item .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+        /* Диалоговое окно (поверх всего) */
+        .dialog-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            padding: 20px;
+        }
+        .dialog-overlay.active { display: flex; }
+        .dialog-box {
+            background: white;
+            max-width: 500px;
+            width: 100%;
+            border-radius: 30px;
+            padding: 30px 30px 25px;
+            animation: slideUp 0.3s ease;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.5);
+        }
+        .dialog-box h3 { font-size: 22px; margin-bottom: 10px; }
+        .dialog-box .dialog-text { font-size: 16px; color: #333; margin-bottom: 20px; line-height: 1.5; }
+        .dialog-box .dialog-options { display: flex; flex-direction: column; gap: 10px; }
+        .dialog-box .dialog-options button {
+            background: #f0f0f0;
+            border: none;
+            border-radius: 60px;
+            padding: 12px 20px;
+            font-weight: 600;
+            font-size: 16px;
+            cursor: pointer;
+            transition: 0.2s;
+            text-align: left;
+            box-shadow: 0 2px 0 #ccc;
+        }
+        .dialog-box .dialog-options button:hover { background: #ffbc0d; transform: translateY(-2px); box-shadow: 0 4px 0 #b8860b; }
+        .dialog-box .dialog-options button:active { transform: translateY(2px); box-shadow: 0 1px 0 #b8860b; }
+
+        .btn {
+            background: #ffbc0d;
+            border: none;
+            border-radius: 40px;
+            padding: 8px 20px;
+            font-weight: 700;
+            font-size: 14px;
+            cursor: pointer;
+            box-shadow: 0 3px 0 #b8860b;
+            transition: 0.15s;
+            color: #1e1e1e;
+        }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 5px 0 #b8860b; }
+        .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #b8860b; }
+        .btn:disabled { opacity: 0.5; transform: none !important; box-shadow: 0 3px 0 #b8860b; cursor: not-allowed; }
+        .btn-secondary { background: #e0e0e0; box-shadow: 0 3px 0 #b0b0b0; }
+        .btn-success { background: #2e7d32; box-shadow: 0 3px 0 #1b4d1f; color: white; }
+        .btn-danger { background: #da291c; box-shadow: 0 3px 0 #8f1a12; color: white; }
+
+        .sim-container {
+            background: #fafafa;
+            border-radius: 24px;
+            padding: 20px;
+            margin: 15px 0;
+        }
+        .queue-people {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            justify-content: center;
+            padding: 10px 0;
+            min-height: 60px;
+            font-size: 28px;
+            line-height: 1.2;
+        }
+        .queue-bar {
+            height: 24px;
+            background: #e0e0e0;
+            border-radius: 30px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        .queue-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #ffbc0d, #da291c);
+            transition: width 0.5s;
+        }
+        .kpi-row {
+            display: flex;
+            justify-content: space-around;
+            flex-wrap: wrap;
+            margin: 15px 0;
+        }
+        .kpi-item { text-align: center; }
+        .kpi-item .value { font-size: 28px; font-weight: 700; }
+        .kpi-item .label { font-size: 14px; color: #555; }
+
+        .report-card {
+            background: #f8f6f0;
+            border-radius: 20px;
+            padding: 20px;
+        }
+        .status-big {
+            font-size: 28px;
+            font-weight: 800;
+            text-align: center;
+            padding: 12px;
+            border-radius: 60px;
+            margin-bottom: 15px;
+        }
+        .status-big.gold { background: #ffbc0d; }
+        .status-big.risk { background: #ffab91; color: #b71c1c; }
+        .status-big.fail { background: #ef9a9a; color: #b71c1c; }
+        .report-detail {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #ddd;
+        }
+        .report-detail .ok { color: #2e7d32; font-weight: 600; }
+        .report-detail .fail { color: #da291c; font-weight: 600; }
+
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="app" id="app">
+    <div class="header">
+        <div class="brand"><span>M</span>cDonald's</div>
+        <div class="header-right">
+            <span class="progress-info" id="progressText">Готовность: 0/3</span>
+            <span class="timer-badge" id="timerDisplay">⏱ 15:00</span>
+        </div>
+    </div>
+
+    <!-- Карта -->
+    <div id="mapView">
+        <h2 style="margin: 10px 0 5px;">📍 Ресторан. Проверьте все зоны.</h2>
+        <p style="color:#555; margin-bottom:10px;">Кликните на локацию, чтобы провести проверку. Пик можно запустить в любой момент.</p>
+        <div class="map-grid" id="locationMap">
+            <div class="location-card" data-location="back" onclick="openLocation('back')">
+                <span class="icon">📦</span>
+                <div class="name">Подсобка</div>
+                <div class="status" id="statusBack">🔴 не проверена</div>
+            </div>
+            <div class="location-card" data-location="kitchen" onclick="openLocation('kitchen')">
+                <span class="icon">🍳</span>
+                <div class="name">Кухня</div>
+                <div class="status" id="statusKitchen">🔴 не проверена</div>
+            </div>
+            <div class="location-card" data-location="hall" onclick="openLocation('hall')">
+                <span class="icon">🪑</span>
+                <div class="name">Зал</div>
+                <div class="status" id="statusHall">🔴 не проверена</div>
+            </div>
+        </div>
+        <div style="text-align:center; margin-top:20px;">
+            <button class="btn" id="startPeakBtn" onclick="startPeak()">⏰ Запустить пик</button>
+        </div>
+    </div>
+
+    <!-- Модалки локаций -->
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal" id="modalContent">
+            <div class="modal-header">
+                <h2 id="modalTitle">Локация</h2>
+                <button class="modal-close" onclick="closeModal()">✕</button>
+            </div>
+            <div id="modalBody"></div>
+            <div style="margin-top:20px; text-align:right;">
+                <button class="btn btn-secondary" onclick="closeModal()">Закрыть</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Диалоговое окно (для диалогов с сотрудниками и гостями) -->
+    <div class="dialog-overlay" id="dialogOverlay">
+        <div class="dialog-box">
+            <h3 id="dialogTitle">Диалог</h3>
+            <div class="dialog-text" id="dialogText">Текст диалога</div>
+            <div class="dialog-options" id="dialogOptions"></div>
+        </div>
+    </div>
+
+    <!-- Симуляция пика -->
+    <div id="simView" class="hidden">
+        <h2>⏳ Пиковая нагрузка</h2>
+        <div class="sim-container">
+            <div style="display:flex; justify-content:space-between; flex-wrap:wrap;">
+                <span>Гостей в очереди: <strong id="queueCount">0</strong></span>
+                <span>Время: <strong id="simTimer">15:00</strong></span>
+            </div>
+            <div class="queue-people" id="queuePeople"></div>
+            <div class="queue-bar">
+                <div class="queue-fill" id="queueFill" style="width:0%;"></div>
+            </div>
+            <div class="kpi-row">
+                <div class="kpi-item">
+                    <div class="value" id="kpiSpeed">100%</div>
+                    <div class="label">Скорость</div>
+                </div>
+                <div class="kpi-item">
+                    <div class="value" id="kpiReturns">0</div>
+                    <div class="label">Возвраты / Отказы</div>
+                </div>
+                <div class="kpi-item">
+                    <div class="value" id="kpiGuests">0</div>
+                    <div class="label">Обслужено</div>
+                </div>
+            </div>
+            <div id="simEvent" style="background:#1e1e1e; color:#ffbc0d; padding:15px; border-radius:20px; margin:10px 0; display:none;"></div>
+            <div id="simAction" style="margin:10px 0;"></div>
+        </div>
+        <button class="btn" id="simFinishBtn" onclick="finishSim()" style="display:none;">📊 Получить отчёт</button>
+    </div>
+
+    <!-- Отчёт -->
+    <div id="reportView" class="hidden">
+        <h2>📋 Итоговый отчёт</h2>
+        <div id="reportContent"></div>
+        <div style="margin-top:20px; display:flex; gap:10px; flex-wrap:wrap;">
+            <button class="btn" onclick="resetAll()">🔄 Пройти заново</button>
+            <button class="btn btn-secondary" onclick="alert('Результаты отправлены в LMS.')">✅ Завершить</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// ============================================================
+// 1. СОСТОЯНИЕ
+// ============================================================
+const state = {
+    locations: {
+        back: {
+            name: 'Подсобка',
+            ready: false,
+            objects: {
+                staff: {
+                    label: 'Сотрудники',
+                    emoji: '👥',
+                    desc: 'Проверьте явку и распределение ролей',
+                    checked: false,
+                    // Диалог для проверки
+                    dialog: {
+                        title: '👥 Проверка сотрудников',
+                        text: 'Дмитрий и Сергей не вышли на смену. Позвонить им?',
+                        options: [
+                            { label: '📞 Позвонить Дмитрию и Сергею', value: 'call' },
+                            { label: '❌ Не звонить, начнём с теми, кто есть', value: 'ignore' }
+                        ],
+                        callback: function(value) {
+                            if (value === 'call') {
+                                // Имитация звонка: они не придут
+                                showDialog('📞 Звонок', 'Дмитрий не берёт трубку, Сергей сказал, что придёт через час. Нужно перераспределить роли.', 
+                                    [
+                                        { label: '🔄 Перераспределить роли (менеджер на кассу)', value: 'redistribute' },
+                                        { label: '📢 Вызвать резервного сотрудника', value: 'reserve' }
+                                    ],
+                                    function(val) {
+                                        if (val === 'redistribute') {
+                                            state.flags.staffChecked = true;
+                                            state.flags.staffAction = 'redistribute';
+                                            showDialog('✅', 'Роли перераспределены. Теперь всё готово.', [], null);
+                                        } else {
+                                            state.flags.staffChecked = true;
+                                            state.flags.staffAction = 'reserve';
+                                            showDialog('✅', 'Резервный сотрудник уже в пути. Всё под контролем.', [], null);
+                                        }
+                                        // Отметить объект как проверенный
+                                        markObjectChecked('back', 'staff');
+                                    }
+                                );
+                            } else {
+                                // Игнорируем
+                                state.flags.staffChecked = false;
+                                state.flags.staffAction = 'ignore';
+                                showDialog('⚠️', 'Вы решили не звонить. Это риск: в пик может не хватить рук.', [], null);
+                                // Всё равно отмечаем как проверенное? Нет, мы не проверяли, оставляем false, но объект помечаем как проверенный? 
+                                // Лучше отметить объект как проверенный, но флаг staffChecked останется false - это отразится в отчёте.
+                                markObjectChecked('back', 'staff');
+                            }
+                        }
+                    }
+                },
+                potato: {
+                    label: 'Запас картошки 🥔',
+                    emoji: '🥔',
+                    desc: 'Достаточно ли картошки для пика?',
+                    checked: false,
+                    dialog: {
+                        title: '🥔 Проверка картошки',
+                        text: 'На складе 8 кг, норма для пика — 10 кг. Дозаказать?',
+                        options: [
+                            { label: '📦 Дозаказать сейчас', value: 'order' },
+                            { label: '⏩ Оставить как есть', value: 'ignore' }
+                        ],
+                        callback: function(value) {
+                            if (value === 'order') {
+                                state.flags.potatoChecked = true;
+                                state.flags.potatoAction = 'order';
+                                showDialog('✅', 'Картошка дозаказана, будет через 10 минут.', [], null);
+                            } else {
+                                state.flags.potatoChecked = true;
+                                state.flags.potatoAction = 'ignore';
+                                showDialog('⚠️', 'Вы решили не дозаказывать. Возможна нехватка в пик.', [], null);
+                            }
+                            markObjectChecked('back', 'potato');
+                        }
+                    }
+                },
+                meat: {
+                    label: 'Запас мяса 🥩',
+                    emoji: '🥩',
+                    desc: 'Котлеты в наличии?',
+                    checked: false,
+                    dialog: {
+                        title: '🥩 Проверка мяса',
+                        text: 'Котлет: 120 штук. Достаточно на 2 часа пика.',
+                        options: [
+                            { label: '✅ Отлично, принимаю', value: 'ok' }
+                        ],
+                        callback: function(value) {
+                            state.flags.meatChecked = true;
+                            showDialog('✅', 'Мясо в норме.', [], null);
+                            markObjectChecked('back', 'meat');
+                        }
+                    }
+                },
+                eggs: {
+                    label: 'Запас яиц 🥚',
+                    emoji: '🥚',
+                    desc: 'Яйца есть?',
+                    checked: false,
+                    dialog: {
+                        title: '🥚 Проверка яиц',
+                        text: 'Яйца: 3 лотка. В норме.',
+                        options: [
+                            { label: '✅ Принимаю', value: 'ok' }
+                        ],
+                        callback: function(value) {
+                            state.flags.eggsChecked = true;
+                            showDialog('✅', 'Яйца в порядке.', [], null);
+                            markObjectChecked('back', 'eggs');
+                        }
+                    }
+                }
+            }
+        },
+        kitchen: {
+            name: 'Кухня',
+            ready: false,
+            objects: {
+                fryer: {
+                    label: 'Фритюрница 🔥',
+                    emoji: '🔥',
+                    desc: 'Чистота и уровень жира',
+                    checked: false,
+                    dialog: {
+                        title: '🔥 Фритюрница',
+                        text: 'Повар сообщает: фритюрница загрязнена, требуется очистка (займёт 5 минут). Очистить сейчас?',
+                        options: [
+                            { label: '🧼 Очистить сейчас', value: 'clean' },
+                            { label: '⏩ Оставить как есть', value: 'ignore' }
+                        ],
+                        callback: function(value) {
+                            if (value === 'clean') {
+                                state.flags.fryerCleaned = true;
+                                showDialog('✅', 'Фритюрница очищена. Готово к пику.', [], null);
+                            } else {
+                                state.flags.fryerCleaned = false;
+                                showDialog('⚠️', 'Фритюрница осталась грязной. В пик может дымить и снизить скорость.', [], null);
+                            }
+                            markObjectChecked('kitchen', 'fryer');
+                        }
+                    }
+                },
+                oil: {
+                    label: 'Уровень жира 🛢️',
+                    emoji: '🛢️',
+                    desc: 'Жира достаточно?',
+                    checked: false,
+                    dialog: {
+                        title: '🛢️ Уровень жира',
+                        text: 'Уровень жира в норме. Проверка пройдена.',
+                        options: [
+                            { label: '✅ Принимаю', value: 'ok' }
+                        ],
+                        callback: function(value) {
+                            state.flags.oilChecked = true;
+                            showDialog('✅', 'Уровень жира в порядке.', [], null);
+                            markObjectChecked('kitchen', 'oil');
+                        }
+                    }
+                },
+                grill: {
+                    label: 'Гриль / плита 🍔',
+                    emoji: '🍔',
+                    desc: 'Чистота и исправность',
+                    checked: false,
+                    dialog: {
+                        title: '🍔 Гриль',
+                        text: 'Плита чистая, работает исправно.',
+                        options: [
+                            { label: '✅ Принимаю', value: 'ok' }
+                        ],
+                        callback: function(value) {
+                            state.flags.grillCleaned = true;
+                            showDialog('✅', 'Гриль готов.', [], null);
+                            markObjectChecked('kitchen', 'grill');
+                        }
+                    }
+                }
+            }
+        },
+        hall: {
+            name: 'Зал',
+            ready: false,
+            objects: {
+                tables: {
+                    label: 'Чистота столов 🪑',
+                    emoji: '🪑',
+                    desc: 'Столы протёрты?',
+                    checked: false,
+                    dialog: {
+                        title: '🪑 Столы',
+                        text: 'Столы чистые, зал готов принимать гостей.',
+                        options: [
+                            { label: '✅ Принимаю', value: 'ok' }
+                        ],
+                        callback: function(value) {
+                            state.flags.tablesWiped = true;
+                            showDialog('✅', 'Столы в порядке.', [], null);
+                            markObjectChecked('hall', 'tables');
+                        }
+                    }
+                },
+                pickup: {
+                    label: 'Зона выдачи 📦',
+                    emoji: '📦',
+                    desc: 'Порядок на раздаче?',
+                    checked: false,
+                    dialog: {
+                        title: '📦 Зона выдачи',
+                        text: 'На раздаче порядок. Но есть пролитый соус на полу — убрать?',
+                        options: [
+                            { label: '🧹 Убрать соус', value: 'clean' },
+                            { label: '⏩ Пропустить', value: 'ignore' }
+                        ],
+                        callback: function(value) {
+                            if (value === 'clean') {
+                                state.flags.pickupCleaned = true;
+                                state.flags.pickupAction = 'clean';
+                                showDialog('✅', 'Соус убран. Чистота восстановлена.', [], null);
+                            } else {
+                                state.flags.pickupCleaned = false;
+                                state.flags.pickupAction = 'ignore';
+                                showDialog('⚠️', 'Вы пропустили уборку. Это может привести к травме или недовольству гостей.', [], null);
+                            }
+                            markObjectChecked('hall', 'pickup');
+                        }
+                    }
+                },
+                trash: {
+                    label: 'Мусорные контейнеры 🗑️',
+                    emoji: '🗑️',
+                    desc: 'Не переполнены?',
+                    checked: false,
+                    dialog: {
+                        title: '🗑️ Мусор',
+                        text: 'Контейнеры почти полные, нужно опорожнить. Сделаем?',
+                        options: [
+                            { label: '🗑️ Опустошить', value: 'empty' },
+                            { label: '⏩ Оставить', value: 'ignore' }
+                        ],
+                        callback: function(value) {
+                            if (value === 'empty') {
+                                state.flags.trashEmptied = true;
+                                showDialog('✅', 'Контейнеры опорожнены.', [], null);
+                            } else {
+                                state.flags.trashEmptied = false;
+                                showDialog('⚠️', 'Контейнеры переполнены, может возникнуть неприятный запах.', [], null);
+                            }
+                            markObjectChecked('hall', 'trash');
+                        }
+                    }
+                }
+            }
+        }
+    },
+    flags: {
+        staffChecked: false,
+        staffAction: null,
+        potatoChecked: false,
+        potatoAction: null,
+        meatChecked: false,
+        eggsChecked: false,
+        fryerCleaned: false,
+        oilChecked: false,
+        grillCleaned: false,
+        tablesWiped: false,
+        pickupCleaned: false,
+        pickupAction: null,
+        trashEmptied: false
+    },
+    sim: {
+        running: false,
+        timeLeft: 15,
+        queue: 0,
+        guests: 0,
+        returns: 0,
+        speed: 100,
+        events: [],
+        driveThruAction: null,
+        potatoShortageTriggered: false,
+        fryerIssueTriggered: false,
+        guestDialogShown: false // для случайных диалогов
+    },
+    score: 0,
+    status: '',
+    errors: [],
+    recommendations: []
+};
+
+// ============================================================
+// 2. ВСПОМОГАТЕЛЬНЫЕ
+// ============================================================
+function getEl(id) { return document.getElementById(id); }
+function showView(id) {
+    ['mapView', 'simView', 'reportView'].forEach(v => getEl(v).classList.add('hidden'));
+    if (id) getEl(id).classList.remove('hidden');
+}
+function updateProgress() {
+    let ready = 0;
+    for (const key in state.locations) {
+        if (state.locations[key].ready) ready++;
+    }
+    getEl('progressText').textContent = `Готовность: ${ready}/3`;
+}
+
+// ============================================================
+// 3. ДИАЛОГОВОЕ ОКНО
+// ============================================================
+function showDialog(title, text, options, callback) {
+    const overlay = getEl('dialogOverlay');
+    overlay.classList.add('active');
+    getEl('dialogTitle').textContent = title;
+    getEl('dialogText').textContent = text;
+    const container = getEl('dialogOptions');
+    container.innerHTML = '';
+    if (!options || options.length === 0) {
+        // Если нет вариантов, просто кнопка закрыть
+        const btn = document.createElement('button');
+        btn.textContent = 'Закрыть';
+        btn.className = 'btn';
+        btn.style.width = '100%';
+        btn.onclick = function() {
+            overlay.classList.remove('active');
+            if (callback) callback(null);
+        };
+        container.appendChild(btn);
+    } else {
+        options.forEach(opt => {
+            const btn = document.createElement('button');
+            btn.textContent = opt.label;
+            btn.onclick = function() {
+                overlay.classList.remove('active');
+                if (callback) callback(opt.value);
+            };
+            container.appendChild(btn);
+        });
+    }
+}
+
+// ============================================================
+// 4. ЛОКАЦИИ И ПРОВЕРКИ С ДИАЛОГАМИ
+// ============================================================
+function openLocation(locKey) {
+    const loc = state.locations[locKey];
+    if (!loc) return;
+    const modal = getEl('modalOverlay');
+    modal.classList.add('active');
+    getEl('modalTitle').textContent = loc.name;
+
+    let html = '';
+    for (const objKey in loc.objects) {
+        const obj = loc.objects[objKey];
+        const done = obj.checked ? 'done' : '';
+        html += `
+            <div class="object-item ${done}" id="obj_${locKey}_${objKey}">
+                <div class="info">
+                    <span class="emoji">${obj.emoji}</span>
+                    <div>
+                        <div class="desc">${obj.label}</div>
+                        <div class="sub">${obj.desc}</div>
+                    </div>
+                </div>
+                <div class="actions">
+                    ${obj.checked ?
+                        '<span style="color:#2e7d32; font-weight:700;">✅ Проверено</span>' :
+                        `<button class="btn" onclick="startDialog('${locKey}','${objKey}')">🔍 Проверить</button>`
+                    }
+                </div>
+            </div>
+        `;
+    }
+    getEl('modalBody').innerHTML = html;
+}
+
+function startDialog(locKey, objKey) {
+    const obj = state.locations[locKey].objects[objKey];
+    if (obj.checked) return;
+    if (obj.dialog) {
+        showDialog(
+            obj.dialog.title,
+            obj.dialog.text,
+            obj.dialog.options,
+            function(value) {
+                // Вызываем callback диалога, если он есть
+                if (obj.dialog.callback) {
+                    obj.dialog.callback(value);
+                }
+                // Отметка объекта как проверенного делается внутри callback
+            }
+        );
+    } else {
+        // Если диалога нет, просто отмечаем
+        markObjectChecked(locKey, objKey);
+    }
+}
+
+function markObjectChecked(locKey, objKey) {
+    const obj = state.locations[locKey].objects[objKey];
+    if (obj.checked) return;
+    obj.checked = true;
+    // Обновляем UI
+    const item = document.getElementById(`obj_${locKey}_${objKey}`);
+    if (item) {
+        item.classList.add('done');
+        const actionsDiv = item.querySelector('.actions');
+        actionsDiv.innerHTML = '<span style="color:#2e7d32; font-weight:700;">✅ Проверено</span>';
+    }
+    // Проверяем, все ли объекты в локации проверены
+    let allDone = true;
+    for (const k in state.locations[locKey].objects) {
+        if (!state.locations[locKey].objects[k].checked) { allDone = false; break; }
+    }
+    if (allDone && !state.locations[locKey].ready) {
+        state.locations[locKey].ready = true;
+        const card = document.querySelector(`.location-card[data-location="${locKey}"]`);
+        if (card) card.classList.add('ready');
+        const statusEl = getEl('status' + locKey.charAt(0).toUpperCase() + locKey.slice(1));
+        if (statusEl) { statusEl.textContent = '✅ готова'; statusEl.className = 'status done'; }
+        updateProgress();
+    }
+}
+
+function closeModal() {
+    getEl('modalOverlay').classList.remove('active');
+    // Обновляем карту
+    for (const key in state.locations) {
+        const loc = state.locations[key];
+        let allDone = true;
+        for (const objKey in loc.objects) {
+            if (!loc.objects[objKey].checked) { allDone = false; break; }
+        }
+        if (allDone && !loc.ready) {
+            loc.ready = true;
+            const card = document.querySelector(`.location-card[data-location="${key}"]`);
+            if (card) card.classList.add('ready');
+            const statusEl = getEl('status' + key.charAt(0).toUpperCase() + key.slice(1));
+            if (statusEl) { statusEl.textContent = '✅ готова'; statusEl.className = 'status done'; }
+        }
+    }
+    updateProgress();
+}
+
+// ============================================================
+// 5. ЗАПУСК ПИКА
+// ============================================================
+function startPeak() {
+    showView('simView');
+    state.sim.running = true;
+    state.sim.timeLeft = 15;
+    state.sim.queue = 0;
+    state.sim.guests = 0;
+    state.sim.returns = 0;
+    state.sim.speed = 100;
+    state.sim.events = [];
+    state.sim.driveThruAction = null;
+    state.sim.potatoShortageTriggered = false;
+    state.sim.fryerIssueTriggered = false;
+    state.sim.guestDialogShown = false;
+
+    getEl('simTimer').textContent = '15:00';
+    getEl('queueCount').textContent = '0';
+    getEl('queueFill').style.width = '0%';
+    getEl('kpiSpeed').textContent = '100%';
+    getEl('kpiReturns').textContent = '0';
+    getEl('kpiGuests').textContent = '0';
+    getEl('simEvent').style.display = 'none';
+    getEl('simAction').innerHTML = '';
+    getEl('simFinishBtn').style.display = 'none';
+    getEl('queuePeople').innerHTML = '';
+
+    if (window.simInterval) clearInterval(window.simInterval);
+    window.simInterval = setInterval(simTick, 1000);
+}
+
+function simTick() {
+    if (!state.sim.running) return;
+
+    state.sim.timeLeft -= 1;
+    if (state.sim.timeLeft < 0) {
+        clearInterval(window.simInterval);
+        state.sim.running = false;
+        getEl('simFinishBtn').style.display = 'inline-block';
+        getEl('simTimer').textContent = '00:00';
+        return;
+    }
+    const mins = Math.floor(state.sim.timeLeft / 60);
+    const secs = state.sim.timeLeft % 60;
+    getEl('simTimer').textContent = `${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;
+
+    // Базовый поток гостей
+    const guestsArrive = Math.floor(Math.random() * 4) + 2;
+    state.sim.queue += guestsArrive;
+
+    // --- Обработка последствий пропущенных проверок ---
+    if (!state.flags.potatoChecked && !state.sim.potatoShortageTriggered && state.sim.timeLeft <= 8) {
+        state.sim.potatoShortageTriggered = true;
+        state.sim.returns += 3;
+        showSimEvent('🥔 Картошка закончилась! Отказы.', 'danger');
+    }
+    if (!state.flags.fryerCleaned && !state.sim.fryerIssueTriggered && state.sim.timeLeft <= 10) {
+        state.sim.fryerIssueTriggered = true;
+        state.sim.returns += 2;
+        showSimEvent('🔥 Фритюрница дымит! Возвраты.', 'danger');
+    }
+
+    // Если не проверили сотрудников, скорость ниже
+    let speedMod = 1.0;
+    if (!state.flags.staffChecked) speedMod *= 0.85;
+    if (!state.flags.tablesWiped) speedMod *= 0.95;
+    if (!state.flags.pickupCleaned) speedMod *= 0.95;
+    if (!state.flags.trashEmptied) speedMod *= 0.95;
+    if (!state.flags.grillCleaned) speedMod *= 0.95;
+    if (!state.flags.oilChecked) speedMod *= 0.95;
+    if (!state.flags.meatChecked) speedMod *= 0.95;
+    if (!state.flags.eggsChecked) speedMod *= 0.95;
+
+    // Обслуживание
+    let served = Math.floor(5 * speedMod);
+    if (state.sim.queue > 0) {
+        const servedNow = Math.min(served, state.sim.queue);
+        state.sim.queue -= servedNow;
+        state.sim.guests += servedNow;
+    }
+
+    // UI
+    getEl('queueCount').textContent = state.sim.queue;
+    const queuePercent = Math.min(100, (state.sim.queue / 30) * 100);
+    getEl('queueFill').style.width = queuePercent + '%';
+    getEl('kpiGuests').textContent = state.sim.guests;
+    getEl('kpiReturns').textContent = state.sim.returns;
+    let speed = 100 - Math.min(80, (state.sim.queue / 2));
+    if (speed < 20) speed = 20;
+    state.sim.speed = Math.round(speed);
+    getEl('kpiSpeed').textContent = state.sim.speed + '%';
+
+    renderQueuePeople(state.sim.queue);
+
+    // Событие drive-thru
+    if ((state.sim.timeLeft === 12 || state.sim.timeLeft === 7) && !state.sim.events.includes('driveThru')) {
+        state.sim.events.push('driveThru');
+        const eventDiv = getEl('simEvent');
+        eventDiv.style.display = 'block';
+        eventDiv.innerHTML = `🚗 <strong>Длинная очередь на drive-thru!</strong>`;
+        if (!state.flags.staffChecked) {
+            getEl('simAction').innerHTML = `<span style="color:#da291c; font-weight:700;">❌ Некого перебросить (сотрудники не проверены).</span>`;
+            state.sim.queue += 5;
+            state.sim.returns += 1;
+        } else {
+            getEl('simAction').innerHTML = `
+                <button class="btn" onclick="simDriveThru('transfer')">🔄 Перебросить сотрудника</button>
+                <button class="btn btn-secondary" onclick="simDriveThru('ignore')">⏩ Оставить как есть</button>
+            `;
+        }
+    }
+
+    // Случайный диалог от гостя (каждые 5 секунд, но не чаще)
+    if (!state.sim.guestDialogShown && state.sim.timeLeft % 5 === 0 && state.sim.timeLeft < 12 && state.sim.timeLeft > 3) {
+        state.sim.guestDialogShown = true;
+        // Случайный диалог
+        const guestDialogs = [
+            {
+                title: '😠 Недовольный гость',
+                text: 'Гость жалуется на долгое ожидание. Что скажете?',
+                options: [
+                    { label: '🙏 Извиниться и предложить скидку', value: 'apology' },
+                    { label: '⏳ Попросить подождать ещё', value: 'wait' }
+                ],
+                callback: function(val) {
+                    if (val === 'apology') {
+                        state.sim.returns -= 1; // снижаем возвраты
+                        showSimEvent('✅ Гость успокоился, скидка помогла.', 'success');
+                    } else {
+                        state.sim.returns += 1;
+                        showSimEvent('⚠️ Гость ушёл недовольным.', 'danger');
+                    }
+                }
+            },
+            {
+                title: '👨‍👩‍👧‍👦 Семья с детьми',
+                text: 'Гости с детьми спрашивают, есть ли стульчики для кормления. У нас есть?',
+                options: [
+                    { label: '🪑 Да, предложить', value: 'yes' },
+                    { label: '🙅 Нет, извините', value: 'no' }
+                ],
+                callback: function(val) {
+                    if (val === 'yes') {
+                        showSimEvent('✅ Семья довольна.', 'success');
+                    } else {
+                        state.sim.returns += 1;
+                        showSimEvent('⚠️ Семья ушла.', 'danger');
+                    }
+                }
+            }
+        ];
+        const dialog = guestDialogs[Math.floor(Math.random() * guestDialogs.length)];
+        showDialog(dialog.title, dialog.text, dialog.options, dialog.callback);
+        // Сбрасываем флаг через 3 секунды, чтобы могли появиться новые диалоги
+        setTimeout(() => { state.sim.guestDialogShown = false; }, 3000);
+    }
+}
+
+function renderQueuePeople(count) {
+    const container = getEl('queuePeople');
+    if (count === 0) {
+        container.innerHTML = '<span style="color:#888;">Нет очереди 😊</span>';
+        return;
+    }
+    const maxDisplay = 20;
+    const displayCount = Math.min(count, maxDisplay);
+    const isHappy = count < 5;
+    const emoji = isHappy ? '🧑' : '😠';
+    let html = '';
+    for (let i = 0; i < displayCount; i++) {
+        html += emoji;
+    }
+    if (count > maxDisplay) html += ` +${count - maxDisplay}`;
+    container.innerHTML = html;
+}
+
+function showSimEvent(text, type) {
+    const div = getEl('simEvent');
+    div.style.display = 'block';
+    div.innerHTML = text;
+    div.style.background = type === 'danger' ? '#da291c' : '#2e7d32';
+    div.style.color = 'white';
+    setTimeout(() => {
+        div.style.display = 'none';
+    }, 4000);
+}
+
+function simDriveThru(action) {
+    state.sim.driveThruAction = action;
+    if (action === 'transfer') {
+        state.sim.speed += 15;
+        state.sim.queue = Math.max(0, state.sim.queue - 3);
+        showSimEvent('✅ Перебросили сотрудника, очередь снижается.', 'success');
+    } else {
+        state.sim.speed -= 10;
+        state.sim.returns += 2;
+        showSimEvent('⚠️ Очередь растёт.', 'danger');
+    }
+    getEl('simAction').innerHTML = '';
+}
+
+function finishSim() {
+    clearInterval(window.simInterval);
+    state.sim.running = false;
+    showView('reportView');
+    generateReport();
+}
+
+// ============================================================
+// 6. ОТЧЁТ
+// ============================================================
+function generateReport() {
+    let score = 0;
+    const errors = [];
+    let details = [];
+
+    const checks = [
+        { flag: 'staffChecked', label: 'Проверка сотрудников', weight: 10 },
+        { flag: 'potatoChecked', label: 'Запас картошки 🥔', weight: 10 },
+        { flag: 'meatChecked', label: 'Запас мяса 🥩', weight: 10 },
+        { flag: 'eggsChecked', label: 'Запас яиц 🥚', weight: 10 },
+        { flag: 'fryerCleaned', label: 'Чистка фритюрницы 🔥', weight: 15 },
+        { flag: 'oilChecked', label: 'Уровень жира 🛢️', weight: 10 },
+        { flag: 'grillCleaned', label: 'Чистка гриля 🍔', weight: 10 },
+        { flag: 'tablesWiped', label: 'Чистота столов 🪑', weight: 8 },
+        { flag: 'pickupCleaned', label: 'Чистота зоны выдачи 📦', weight: 8 },
+        { flag: 'trashEmptied', label: 'Мусорные контейнеры 🗑️', weight: 9 }
+    ];
+
+    checks.forEach(c => {
+        if (state.flags[c.flag]) {
+            score += c.weight;
+            details.push({ zone: c.label, result: '✅ Проверено', ok: true });
+        } else {
+            details.push({ zone: c.label, result: '❌ Пропущено', ok: false });
+            errors.push(`Вы не проверили: ${c.label}. Это привело к проблемам во время пика.`);
+        }
+    });
+
+    // Бонус за решения в диалогах (если были правильные действия)
+    if (state.flags.staffAction === 'redistribute' || state.flags.staffAction === 'reserve') {
+        score += 5;
+        details.push({ zone: 'Действия с сотрудниками', result: '✅ Грамотное решение', ok: true });
+    } else if (state.flags.staffAction === 'ignore') {
+        details.push({ zone: 'Действия с сотрудниками', result: '⚠️ Рискованно', ok: false });
+        errors.push('Вы не решили проблему с отсутствующими сотрудниками.');
+    }
+    if (state.flags.potatoAction === 'order') {
+        score += 3;
+        details.push({ zone: 'Дозаказ картошки', result: '✅ Сделано', ok: true });
+    } else if (state.flags.potatoAction === 'ignore') {
+        details.push({ zone: 'Дозаказ картошки', result: '⚠️ Пропущено', ok: false });
+        errors.push('Вы не дозаказали картошку, возникла нехватка.');
+    }
+    if (state.flags.pickupAction === 'clean') {
+        score += 3;
+        details.push({ zone: 'Уборка соуса', result: '✅ Сделано', ok: true });
+    } else if (state.flags.pickupAction === 'ignore') {
+        details.push({ zone: 'Уборка соуса', result: '⚠️ Пропущено', ok: false });
+        errors.push('Вы не убрали соус, гости могли поскользнуться.');
+    }
+
+    // Результаты симуляции
+    let simScore = 0;
+    if (state.sim.guests > 0) simScore += 5;
+    if (state.sim.speed >= 80) simScore += 10;
+    else simScore += 3;
+    if (state.sim.returns === 0) simScore += 10;
+    else simScore += 2;
+    score += Math.min(15, simScore);
+    details.push({ zone: 'Пиковая нагрузка', result: simScore >= 12 ? '✅ Успешно' : '⚠️ Были проблемы', ok: simScore >= 12 });
+
+    if (state.sim.returns > 3) errors.push('Много возвратов и отказов — проверьте наличие продуктов и состояние оборудования.');
+    if (state.sim.speed < 60) errors.push('Низкая скорость обслуживания — возможно, не хватает персонала или оборудование не готово.');
+
+    let status = 'fail';
+    let statusText = 'Требуется доработка';
+    if (score >= 85) { status = 'gold'; statusText = '🏆 Золотой стандарт'; }
+    else if (score >= 60) { status = 'risk'; statusText = '⚠️ Есть риски'; }
+    else { status = 'fail'; statusText = '❌ Требуется доработка'; }
+
+    state.score = score;
+    state.status = statusText;
+    state.errors = errors;
+
+    const missed = checks.filter(c => !state.flags[c.flag]).map(c => c.label);
+    let recs = [];
+    if (missed.length === 0 && errors.length === 0) {
+        recs.push('Вы отлично справились! Продолжайте поддерживать высокие стандарты.');
+    } else {
+        recs.push('Рекомендуем повторить следующие навыки:');
+        if (missed.length > 0) {
+            recs.push(`- Обязательно проверяйте: ${missed.join(', ')}.`);
+        }
+        errors.forEach(e => recs.push(`- ${e}`));
+        recs.push('Пройдите тренажёр ещё раз, чтобы отработать эти моменты.');
+    }
+
+    const reportDiv = getEl('reportContent');
+    reportDiv.innerHTML = `
+        <div class="report-card">
+            <div class="status-big ${status}">${statusText}</div>
+            <p style="text-align:center; font-size:22px; font-weight:700;">Итоговый балл: ${score} / 100</p>
+            <hr>
+            ${details.map(d => `
+                <div class="report-detail">
+                    <span>${d.zone}</span>
+                    <span class="${d.ok ? 'ok' : 'fail'}">${d.result}</span>
+                </div>
+            `).join('')}
+            <hr>
+            <p><strong>📌 Индивидуальная программа обучения:</strong></p>
+            <ul style="list-style:none; padding:0;">
+                ${recs.map(r => `<li style="padding:6px 0; border-bottom:1px solid #eee;">🔹 ${r}</li>`).join('')}
+            </ul>
+            ${errors.length > 0 ? `<p style="margin-top:15px; color:#da291c;">🔄 Рекомендуем пройти тренажёр повторно, чтобы отработать проблемные зоны.</p>` : ''}
+        </div>
+    `;
+}
+
+// ============================================================
+// 7. СБРОС
+// ============================================================
+function resetAll() { location.reload(); }
+
+// ============================================================
+// 8. ИНИЦИАЛИЗАЦИЯ
+// ============================================================
+document.addEventListener('DOMContentLoaded', function() {
+    showView('mapView');
+    updateProgress();
+});
+</script>
+</body>
+</html>
